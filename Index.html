@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SYN Swap — Мгновенный криптообменник</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #080b12;
+      --card: #111726;
+      --card-inner: #0b101d;
+      --border: #1e2a45;
+      --text: #f3f6ff;
+      --muted: #8a97b5;
+      --neon: #00e5ff;
+      --neon-2: #7c4dff;
+      --green: #00e676;
+      --warn: #ffb300;
+      --danger: #ff5252;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 15% 10%, rgba(0, 229, 255, 0.12), transparent 38%),
+        radial-gradient(circle at 85% 90%, rgba(124, 77, 255, 0.14), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px 14px 32px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    /* Шапка */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--neon), var(--neon-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #05080f;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.35);
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--green);
+      background: rgba(0, 230, 118, 0.1);
+      border: 1px solid rgba(0, 230, 118, 0.3);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    /* Карточка обменника */
+    .card {
+      background: rgba(17, 23, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+    }
+
+    .box {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .box:focus-within {
+      border-color: var(--neon);
+      box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25);
+    }
+
+    .box-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .amount-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 26px;
+      font-weight: 700;
+    }
+
+    .amount-input::placeholder {
+      color: #465373;
+    }
+
+    .coin-select {
+      appearance: none;
+      background: #172036;
+      color: var(--text);
+      border: 1px solid #2b3a5e;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      outline: none;
+      min-width: 104px;
+      text-align: center;
+    }
+
+    .net-badge {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 229, 255, 0.12);
+      color: var(--neon);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+    }
+
+    /* Кнопка переворота */
+    .swap-btn-wrap {
+      display: flex;
+      justify-content: center;
+      margin: -14px 0;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #161f33;
+      border: 2px solid var(--border);
+      color: var(--neon);
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.25s ease, border-color 0.2s ease;
+    }
+
+    .swap-btn:active {
+      transform: rotate(180deg) scale(0.95);
+      border-color: var(--neon);
+    }
+
+    /* Адрес получения */
+    .address-section {
+      margin-top: 14px;
+    }
+
+    .address-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .paste-btn {
+      color: var(--neon);
+      background: none;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .address-input {
+      width: 100%;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .address-input:focus {
+      border-color: var(--neon);
+    }
+
+    /* Детали обмена */
+    .details {
+      margin-top: 14px;
+      background: rgba(11, 16, 29, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+
+    .detail-row strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Кнопка действия */
+    .main-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 15px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(90deg, var(--neon), var(--neon-2));
+      color: #05080f;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.3);
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+
+    .main-btn:active {
+      transform: scale(0.98);
+      opacity: 0.92;
+    }
+
+    .aml-note {
+      margin-top: 12px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--muted);
+      background: rgba(255, 179, 0, 0.07);
+      border: 1px solid rgba(255, 179, 0, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .aml-note b {
+      color: var(--warn);
+    }
+
+    .error-msg {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--danger);
+      min-height: 16px;
+      text-align: center;
+    }
+
+    /* Модалка заявки */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 12, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 1px solid var(--neon);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 0 36px rgba(0, 229, 255, 0.22);
+    }
+
+    .modal h2 {
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+
+    .modal p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .deposit-box {
+      background: var(--card-inner);
+      border: 1px dashed var(--neon);
+      border-radius: 12px;
+      padding: 12px;
+      word-break: break-all;
+      font-size: 12px;
+      font-family: monospace;
+      color: var(--neon);
+      margin-bottom: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      background: #1a243d;
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-copy {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--neon);
+      border: none;
+      color: #05080f;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>SYN Swap</h1>
+          <span>Некастодиальный обмен</span>
+        </div>
+      </div>
+      <div class="status-pill"><span class="dot"></span> Онлайн</div>
+    </div>
+
+    <div class="card">
+      <!-- Отдаёте -->
+      <div class="box">
+        <div class="box-top">
+          <span>Вы отправляете</span>
+          <span id="fromUsd">≈ $0.00</span>
+        </div>
+        <div class="input-row">
+          <input id="fromAmount" class="amount-input" type="number" step="any" min="0" value="100" placeholder="0.00" />
+          <select id="fromCoin" class="coin-select">
+            <option value="TON" selected>TON</option>
+            <option value="USDT">USDT</option>
+            <option value="BTC">BTC</option>
+            <option value="ETH">ETH</option>
+          </select>
+        </div>
+        <span id="fromNet" class="net-badge">Сеть: TON</span>
+      </div>
+
+      <!-- Смена направления -->
+      <div class="swap-btn-wrap">
+        <button id="swapBtn" class="swap-btn" title="Поменять местами">⇅</button>
+      </div>
+
+      <!-- Получаете -->
+      <div class="box">
+        <div class="box-top">
+          <span>Вы получите (примерно)</span>
+          <span id="toUsd">≈ $0.00</span>
+        </div>
+        <div class="input-row">
+          <input id="toAmount" class="amount-input" type="text" readonly placeholder="0.00" />
+          <select id="toCoin" class="coin-select">
+            <option value="TON">TON</option>
+            <option value="USDT" selected>USDT</option>
+            <option value="BTC">BTC</option>
+            <option value="ETH">ETH</option>
+          </select>
+        </div>
+        <span id="toNet" class="net-badge">Сеть: TRC-20 / TON</span>
+      </div>
+
+      <!-- Адрес получения -->
+      <div class="address-section">
+        <div class="address-label">
+          <span>Адрес кошелька получения (<b id="addrCoinLabel">USDT</b>)</span>
+          <button id="pasteBtn" class="paste-btn" type="button">Вставить</button>
+        </div>
+        <input id="receiveAddress" class="address-input" type="text" placeholder="Введите ваш адрес кошелька..." autocomplete="off" />
+      </div>
+
+      <!-- Детали -->
+      <div class="details">
+        <div class="detail-row">
+          <span>Текущий курс</span>
+          <strong id="rateText">—</strong>
+        </div>
+        <div class="detail-row">
+          <span>Комиссия сервиса</span>
+          <strong id="feeText">0.5%</strong>
+        </div>
+        <div class="detail-row">
+          <span>Тип обмена</span>
+          <strong>Без регистрации (non-custodial)</strong>
+        </div>
+      </div>
+
+      <div id="errorMsg" class="error-msg"></div>
+
+      <button id="exchangeBtn" class="main-btn" type="button">Создать заявку на обмен</button>
+
+      <div class="aml-note">
+        <b>Важно (AML):</b> средства с высокорисковых источников (миксеры, даркнет) могут быть временно приостановлены провайдером ликвидности до прохождения проверки.
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно заявки -->
+  <div id="modal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Заявка создана</h2>
+      <p id="modalDesc">Отправьте точную сумму на одноразовый адрес ниже. После подтверждения сети монеты поступят на ваш кошелёк.</p>
+      <div id="depositAddr" class="deposit-box">EQDemoDepositAddress_ReplaceWithRealAPI_123456</div>
+      <div class="modal-actions">
+        <button id="closeModalBtn" class="btn-secondary" type="button">Закрыть</button>
+        <button id="copyDepositBtn" class="btn-copy" type="button">Копировать</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Инициализация Telegram Mini App (если открыто внутри Telegram)
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    // Демо-курсы в USD (в рабочем проекте подменяются ответом от API ChangeNOW / FixedFloat / Exolix)
+    const PRICES_USD = {
+      TON: 5.20,
+      USDT: 1.00,
+      BTC: 94000,
+      ETH: 3350
+    };
+
+    const NETWORKS = {
+      TON: "Сеть: TON",
+      USDT: "Сеть: TRC-20 / TON",
+      BTC: "Сеть: Bitcoin (BTC)",
+      ETH: "Сеть: Ethereum (ERC-20)"
+    };
+
+    const SERVICE_FEE = 0.005; // 0.5% твоя комиссия
+
+    const fromAmountEl = document.getElementById("fromAmount");
+    const toAmountEl = document.getElementById("toAmount");
+    const fromCoinEl = document.getElementById("fromCoin");
+    const toCoinEl = document.getElementById("toCoin");
+    const fromNetEl = document.getElementById("fromNet");
+    const toNetEl = document.getElementById("toNet");
+    const fromUsdEl = document.getElementById("fromUsd");
+    const toUsdEl = document.getElementById("toUsd");
+    const rateTextEl = document.getElementById("rateText");
+    const feeTextEl = document.getElementById("feeText");
+    const addrCoinLabelEl = document.getElementById("addrCoinLabel");
+    const receiveAddressEl = document.getElementById("receiveAddress");
+    const errorMsgEl = document.getElementById("errorMsg");
+
+    const modalEl = document.getElementById("modal");
+    const modalDescEl = document.getElementById("modalDesc");
+    const depositAddrEl = document.getElementById("depositAddr");
+
+    function formatCrypto(val, coin) {
+      if (!isFinite(val) || val <= 0) return "0.00";
+      if (coin === "BTC") return val.toFixed(6);
+      if (coin === "ETH") return val.toFixed(5);
+      return val.toFixed(2);
+    }
+
+    function calculate() {
+      const fromCoin = fromCoinEl.value;
+      const toCoin = toCoinEl.value;
+      const amount = parseFloat(fromAmountEl.value) || 0;
+
+      fromNetEl.textContent = NETWORKS[fromCoin];
+      toNetEl.textContent = NETWORKS[toCoin];
+      addrCoinLabelEl.textContent = toCoin;
+      feeTextEl.textContent = (SERVICE_FEE * 100).toFixed(1) + "%";
+
+      if (fromCoin === toCoin) {
+        toAmountEl.value = amount ? formatCrypto(amount, toCoin) : "0.00";
+        rateTextEl.textContent = `1 ${fromCoin} = 1 ${toCoin}`;
+        errorMsgEl.textContent = "Выберите разные монеты для обмена";
+        return;
+      }
+
+      errorMsgEl.textContent = "";
+
+      const rawRate = PRICES_USD[fromCoin] / PRICES_USD[toCoin];
+      const netRate = rawRate * (1 - SERVICE_FEE);
+      const result = amount * netRate;
+
+      const fromUsd = amount * PRICES_USD[fromCoin];
+      const toUsd = result * PRICES_USD[toCoin];
+
+      fromUsdEl.textContent = `≈ $${fromUsd.toFixed(2)}`;
+      toUsdEl.textContent = `≈ $${toUsd.toFixed(2)}`;
+      toAmountEl.value = amount > 0 ? formatCrypto(result, toCoin) : "0.00";
+      rateTextEl.textContent = `1 ${fromCoin} ≈ ${formatCrypto(netRate, toCoin)} ${toCoin}`;
+    }
+
+    // Переворот пары
+    document.getElementById("swapBtn").addEventListener("click", () => {
+      const temp = fromCoinEl.value;
+      fromCoinEl.value = toCoinEl.value;
+      toCoinEl.value = temp;
+      calculate();
+    });
+
+    // Вставка из буфера обмена
+    document.getElementById("pasteBtn").addEventListener("click", async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        receiveAddressEl.value = text.trim();
+        errorMsgEl.textContent = "";
+      } catch {
+        errorMsgEl.textContent = "Вставьте адрес вручную (нет доступа к буферу)";
+      }
+    });
+
+    // Создание заявки (демо)
+    document.getElementById("exchangeBtn").addEventListener("click", () => {
+      const fromCoin = fromCoinEl.value;
+      const toCoin = toCoinEl.value;
+      const amount = parseFloat(fromAmountEl.value) || 0;
+      const address = receiveAddressEl.value.trim();
+
+      if (fromCoin === toCoin) {
+        errorMsgEl.textContent = "Выберите разные монеты для обмена";
+        return;
+      }
+      if (amount <= 0) {
+        errorMsgEl.textContent = "Введите сумму больше 0";
+        return;
+      }
+      if (address.length < 18) {
+        errorMsgEl.textContent = "Введите корректный адрес кошелька получения";
+        return;
+      }
+
+      errorMsgEl.textContent = "";
+      modalDescEl.textContent =
+        `Переведите ${amount} ${fromCoin} на адрес ниже. Вы получите ≈ ${toAmountEl.value} ${toCoin} на ${address.slice(0, 6)}...${address.slice(-4)}.`;
+
+      depositAddrEl.textContent =
+        fromCoin === "TON"
+          ? "UQDemo_TON_Deposit_Address_Connect_API"
+          : fromCoin === "BTC"
+          ? "bc1qdemo_btc_deposit_address_api"
+          : fromCoin === "ETH"
+          ? "0xDemoETHDepositAddressConnectAPI000"
+          : "TDemoUSDTDepositAddressConnectAPI00";
+
+      modalEl.classList.add("open");
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      modalEl.classList.remove("open");
+    });
+
+    document.getElementById("copyDepositBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(depositAddrEl.textContent);
+        const btn = document.getElementById("copyDepositBtn");
+        btn.textContent = "Скопировано!";
+        setTimeout(() => (btn.textContent = "Копировать"), 1500);
+      } catch {}
+    });
+
+    fromAmountEl.addEventListener("input", calculate);
+    fromCoinEl.addEventListener("change", calculate);
+    toCoinEl.addEventListener("change", calculate);
+
+    calculate();
+  </script>
+</body>
+</html>
